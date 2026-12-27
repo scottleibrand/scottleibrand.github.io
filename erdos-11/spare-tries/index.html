@@ -116,6 +116,15 @@ a{color:var(--teal);text-underline-offset:3px}
  #scaleTitle{text-align:center}
  .touch .legend{font-size:12px}
 }
+
+#percentNote{margin:0;background:#e9f5f2;padding:10px 20px;color:#204e53;font-size:14px}
+#interval{font-size:14px;color:var(--quiet);margin:4px 0 8px}
+@media(max-width:735px){#percentNote{padding:8px 12px;font-size:13px}#interval{font-size:13px}}
+
+.jumps{grid-column:1/-1;display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--quiet);font-size:14px}
+.jumps button{padding:3px 10px;min-width:43px}
+.jumps span{margin-right:4px}
+@media(max-width:735px){.key{grid-template-columns:auto 1fr}.jumps{gap:4px;font-size:12px}.jumps button{padding-inline:4px}.key i{flex-shrink:0}}
 </style>
 </head>
 <body>
@@ -139,6 +148,7 @@ a{color:var(--teal);text-underline-offset:3px}
     <label class="check" id="cutLabel"><input id="cut" type="checkbox">Cut at selection</label>
     <label class="check"><input id="finite" type="checkbox" checked>Finite checks</label>
   </div>
+  <p id="percentNote" hidden></p>
   <div class="stage">
     <canvas id="plot" tabindex="0" aria-label="Bounds on spare tries for each initial failure count. Select a point below for the exact numbers. Drag or use arrow keys to rotate."></canvas>
     <div id="hint">Drag to spin · Tap to inspect</div>
@@ -146,12 +156,13 @@ a{color:var(--teal);text-underline-offset:3px}
   <div class="key">
     <span><i class="known"></i>Reported minima</span>
     <span id="lowLegend"><i class="floor"></i>Lower bound</span>
-    <span id="highLegend"><i class="roof"></i>Example bound</span>
+    <span id="highLegend"><i class="roof"></i>Smallest example we have</span>
     <span><i class="mark"></i>Selected</span>
   </div>
   <div class="ramp"><span id="minZ">0</span><div class="gradient"></div><span id="maxZ">1</span><strong id="scaleTitle"></strong></div>
   <div class="help" id="help"></div>
   <div class="inspect">
+    <div class="jumps"><span>Go to a step</span><button id="at2">2</button><button id="at16">16</button><button id="at64">64</button><button id="at65">65</button></div>
     <div class="touch">
       <label for="k">Initial failures <output id="kv"></output></label>
       <div><button id="less" aria-label="One fewer failure">−</button><input id="k" type="range" min="1" max="110" value="64"><button id="more" aria-label="One more failure">+</button></div>
@@ -167,6 +178,7 @@ a{color:var(--teal);text-underline-offset:3px}
     </div>
     <div class="answer" aria-live="polite">
       <div id="numbers"></div>
+      <div id="interval"></div>
       <div id="reading"></div>
     </div>
   </div>
@@ -177,6 +189,14 @@ a{color:var(--teal);text-underline-offset:3px}
   <p>For each failure, use the smallest prime whose square divides that remainder. If the same prime explains several failures, count it once. The solid shows the counts our tests leave open. Blank spaces in the strip are impossible counts. Turn on <b>Cut at selection</b> and move the failure slider to see inside.</p>
   <p>At 64 failures, 9 either hits 10 or 11 times, or misses altogether. When it hits, at most 55 different primes can be needed. When it misses, 25 and 49 together can save at most five repeats here. That leaves at least 59 different primes. The count jumps over 56, 57 and 58.</p>
   <p>The shaded region joins integer bounds. Each point asks how many different primes would have to spoil the tries at that size. A high value makes the placement more demanding. It does not prove that placement impossible. No probability is assigned to the shading.</p>
+  <details><summary>How do the two edges work?</summary>
+  <p>At 16 failures we need a number with room for at least 64 powers. The search ruled out everything smaller. We also have an example that fits 72 powers, so the very first number doing this cannot be any bigger. It must fit somewhere from 64 to 72 powers.</p>
+  <p>The same search still gives a minimum of 64 powers at 17 failures, 18 failures and so on. Once we ask for 65 failures we need 65 powers to fit. Each further failure needs another power. That is why the minimum starts rising at 64.</p>
+  </details>
+  <details><summary>What does “% already used” mean?</summary>
+  <p>Divide failures by all the powers of two that fit. The first 15-failure record has 60 powers available. It used 15 ÷ 60 = 25%. The remaining 45 represent its spare tries.</p>
+  <p>We do not yet know the next record. At 32 failures the smallest input would still have at least 64 powers available, so at most half have been used. At 64 failures the same argument would allow all of them to have been used. This rising boundary is a limit on how fast the margin could disappear.</p>
+  </details>
   <details><summary>Which bounds can move the edge?</summary>
   <p>Our quantity is the smallest odd number above 2ᵏ failing all k positive powers from 2 through 2ᵏ. This keeps all subtractions legal even if some earlier number never succeeds. It agrees with the original record until the first exhaustion. Zero at k means that an input between 2ᵏ and 2ᵏ⁺¹ fails all positive powers. Erdős also permits subtracting 1 and asks about sufficiently large inputs.</p>
   <p>Through 15 we use reported minima. From 16 onward the search through 64 bits implies at least max(0, 64 − k) spare tries. The upper edge uses numbers checked by division. The particularly large jump after 23 reflects a switch to straightforward constructions. It tells us little about the actual growth rate.</p>
@@ -265,6 +285,7 @@ function updateAxes(which){
    other.value=AX[a.value].family?'reserve':'big'
  }
  if(!three && AX[a.value].family) [a.value,b.value]=[b.value,a.value]
+ if((which==='y'||which==='z') && (a.value==='used'||b.value==='used'))$('limit').value='all'
  $('y').value=a.value
  $('zName').textContent=three?'Z':'Color'
  $('swap').disabled=!three
@@ -297,7 +318,10 @@ function prepare(){
    if(j<=15){actual.push(band(j,lo));continue}
    const rr=[]
    for(let s=0;s<=M;s++){
-     const p=band(j,Math.round(lo+(hi-lo)*s/M))
+     // Keep the exact boundary rows when the full height is thousands of tries.
+     const tail=Math.min(30,hi-lo)
+     const step=hi-lo>M&&s>tail?tail+(hi-lo-tail)*((s-tail)/(M-tail))**1.55:s
+     const p=band(j,Math.round(lo+(hi-lo>M?step:(hi-lo)*s/M)))
      zmax=Math.max(zmax,p[tone])
      rr.push(p)
    }
@@ -316,6 +340,13 @@ function prepare(){
  $('help').textContent=(zmax===0?'No positive prime requirement on this scale. ':'')+
    (upper.length<colRows.length?'Upper bounds above '+pretty(lim)+' spare tries are clipped. ':'')+
    (solid?'The solid shows counts still open. X is the number of failures.':'Shading shows bounds only.')
+ const pc=a==='used'||b==='used'
+ const powers=a==='total'||b==='total'
+ $('percentNote').hidden=!pc&&!powers
+ $('lowLegend').lastChild.nodeValue=pc?'Upper limit on % used':'Lower bound'
+ $('highLegend').lastChild.nodeValue='Smallest example we have'
+ $('percentNote').textContent=pc?(upper.length<colRows.length?'Zoom hides lower percentages. Choose Full range to restore them. ':'')+
+   'At 15 failures the record used 15 of 60 tries (25%). After 15 the region shows uncertainty. The upper limit lets 64 powers pay for up to 64 failures.':powers?'The search gives a floor of 64 powers after the 15th failure. From 64 onward the line climbs one per step because a try has to fit to count as a failure. The guaranteed number left stays zero.':''
  $('k').max=K
  k=Math.min(k,K)
  if(D[k][0]>lim) k=K
@@ -334,9 +365,15 @@ function setPoint(j,v,requested=-1){
  $('less').disabled=k===1;$('more').disabled=k===K
  $('up').disabled=r===height(k);$('down').disabled=r===D[k][0]
  const b=band(k,r),lo=D[k][0],hi=D[k][1]
- $('numbers').textContent=(lo===hi?'Reported reserve of '+lo:'Reserve between '+lo+' and '+pretty(hi))+'  ·  '+(r===0?'No tries left':pretty(k+r)+' powers fit here')
+ const percent=(x)=>Number((100*k/(k+x)).toFixed(1))+'%'
+ $('numbers').textContent=k+' of '+pretty(k+r)+' tries used ('+percent(r)+')  ·  '+(r===0?'No tries left':pretty(r)+' left')
+ const what=AX[cache.a].family?cache.b:cache.a
+ const basis=k<64?'The search ruled out numbers with fewer than 64 tries.':k===64?'The search and the need to fit 64 tries give the same minimum.':'A '+k+'-failure number has to fit at least '+k+' tries.'
+ $('interval').textContent=lo===hi?'The record for '+k+' failures fits '+(k+r)+' powers.':
+   what==='used'?'The smallest example we have uses '+k+' of '+pretty(k+hi)+' tries ('+percent(hi)+'). A smaller one could use up to '+percent(lo)+' of its tries.':
+   basis+' The smallest example we have fits '+pretty(k+hi)+'. That leaves '+lo+' to '+pretty(hi)+' spare.'
  const source=$('finite').checked && b.big>Math.max(0,b.all-49)
- $('reading').textContent='At this point, '+k+' failures require at least '+b.all+' distinct prime squares. At least '+b.mid+' need primes above 97, including at least '+b.big+' above 229.'+
+ $('reading').textContent=(k<=15?'The reported record uses ':'At this point, '+k+' failures require at least ')+b.all+' distinct prime squares. At least '+b.mid+' need primes above 97, including at least '+b.big+' above 229.'+
     (source?' The finite checks raise the last requirement from '+Math.max(0,b.all-49)+' to '+b.big+'.':'')+
     (r===0?' The bounds still leave this case open.':'')
  if(solid)selectCount(b,requested)
@@ -593,8 +630,8 @@ function draw(){
    for(const l of ticks){const p=xt((l-1)/(K-1));put(p.x,p.y+13,l)}
    for(let l=0;l<=tickN;l++){
      const v=l/tickN,p=yt(v),q=zt(v)
-     put(p.x-18,p.y,Math.round(ya*v))
-     put(q.x,q.y+13,Math.round(zb*v))
+     put(p.x-18,p.y,Math.round(ya*v)+(a==='used'?'%':''))
+     put(q.x,q.y+13,Math.round(zb*v)+(b==='used'?'%':''))
    }
  }else{
    const x0=W<520?41:59,x1=W-20,y0=52,y1=H-52
@@ -602,7 +639,7 @@ function draw(){
    for(let i=0;i<=4;i++){
      const q=map(0,i/4,0)
      line([q,map(1,i/4,0)],col.grid)
-     label({x:q.x-8,y:q.y},Math.round(ya*i/4),'right')
+     label({x:q.x-8,y:q.y},Math.round(ya*i/4)+(a==='used'?'%':''),'right')
    }
    label({x:x0,y:35},AX[a].name,'left',col.ink,true)
    for(const l of ticks){const p=map((l-1)/(K-1),0,0);label({x:p.x,y:p.y+16},l)}
@@ -648,8 +685,13 @@ function draw(){
  dot(point,col.ink,7.8);dot(point,'white',6);dot(point,col.ink,3.6)
  if(!three && W>432){
    const t=proj(band(15,45))
-   if(lim>=45)label({x:t.x-4,y:t.y-17},'45','right',col.teal,true)
+   if(lim>=45)label({x:t.x-4,y:t.y-17},a==='used'?'25%':a==='total'?'60':'45','right',col.teal,true)
  }
+}
+for(const j of [2,16,64,65])$('at'+j).onclick=()=>{
+ if(K<j)$('end').value='110'
+ if(lim<D[j][0])$('limit').value='80'
+ prepare();setPoint(j,D[j][0])
 }
 let start=null
 function turn(dx,dy){
