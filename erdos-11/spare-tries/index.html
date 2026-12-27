@@ -154,6 +154,36 @@ a{color:var(--teal);text-underline-offset:3px}
  .bar.edge{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
  #straight{grid-column:1/-1}
 }
+#screen{width:max-content;max-width:100%;margin-top:14px}
+.runHead,.runSet,.runHead label,.runSet label,#timeKey{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.runHead,.runSet{padding:16px 22px 0;justify-content:space-between}
+.runSet{padding-top:12px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.runHead h2{margin:0 0 4px;font-size:clamp(23px,4vw,30px)}
+.runHead p,.runSet label,.runHead label,#runStory{margin:0;color:var(--quiet);font-size:15px}
+#customDepth{padding:9px 22px 0}
+#timePlot{font-variant-numeric:tabular-nums;min-height:300px}
+#timePlot svg{display:block;margin:0;width:100%;height:auto;overflow:visible}
+#timeKey{justify-content:center;gap:4px 22px;padding:2px 10px 12px;font-size:13px;color:var(--quiet)}
+#timeKey b{font-size:17px}.tActual{color:var(--teal)}.tEstimate{color:var(--navy)}.tTop{color:#a13a17}
+#timeAnswer{display:block}
+#runResult{font-weight:640;font-size:18px;line-height:1.4;margin-bottom:5px}
+@media(max-width:735px){
+ .runHead,.runSet{padding:10px 11px;gap:8px}
+ .runHead p,.runSet label,.runHead label,#runStory{font-size:14px}
+ .runHead label,.runSet label{width:100%;gap:6px}
+ .runHead select,.runSet select{flex:1;min-width:0}
+ .runSet{padding-top:0}
+ #timeKey{gap:3px 10px;font-size:12px}
+ #timeKey b{font-size:14px}
+ #runResult{font-size:16px}
+ #customDepth{padding-inline:12px}
+}
+#screen button{flex:0 0 auto;white-space:nowrap}
+@media(max-width:440px){
+ .runSet label:first-child{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+ .runSet select{width:100%}
+ #screen button{min-height:42px;font-size:14px;padding-inline:14px}
+}
 </style>
 </head>
 <body>
@@ -162,7 +192,41 @@ a{color:var(--teal);text-underline-offset:3px}
   <div class="eyebrow"><span class="stamp">11</span> Erdős problem 11 &nbsp; / &nbsp; Squarefree remainders</div>
   <h1>How much room is left?</h1>
   <p>Try subtracting 2, 4, 8 and so on from an odd number. A try fails if a prime square divides the remainder. Each doubling buys one more try. How many are left when the first k all fail?</p>
+  <nav id="screen" class="buttons" aria-label="Research question"><button type="button" id="boundsTab" aria-pressed="true">Spare tries</button><button type="button" id="timeTab" aria-pressed="false">Search time</button></nav>
 </header>
+<section id="timing" hidden>
+  <div class="chart">
+    <div class="runHead">
+      <div><h2>How long would the search take?</h2><p id="runSub">Compare one more doubling with locating the first 16 or 17 failures.</p></div>
+      <label>Workers<select id="workers"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option><option>32</option><option>64</option><option>80</option><option>128</option><option>256</option></select></label>
+    </div>
+    <div class="runSet">
+      <label>Search as far as<select id="depth"><option value="15">As early as a(15)</option><option value="median">Median of the first 15</option><option value="one">One mean spacing</option><option value="upper">Known examples</option><option value="custom">Custom distance</option></select></label>
+      <label class="check"><input type="checkbox" id="further">Include 18 and 19</label>
+    </div>
+    <div class="touch" id="customDepth" hidden><label for="timedist">Share of mean spacing<output id="timedistOut"></output></label><input type="range" min="2" max="300" step="1" value="8" id="timedist"></div>
+    <div id="timePlot" role="img"></div>
+    <div id="timeKey"><span><b class="tActual">●</b> Saved run</span><span><b class="tEstimate">◆</b> Estimated</span><span><b class="tTop">┯</b> To example</span></div>
+    <div id="timeAnswer" class="inspect" aria-live="polite">
+      <div id="runResult"></div><p id="runStory"></p>
+    </div>
+  </div>
+  <div class="notes">
+    <h2>Where the time goes</h2>
+    <p><b>Clear 64</b> asks about the odd numbers between 2⁶⁴ and 2⁶⁵. A single working try among the 64 rules out a number. The graph budgets for scanning the first 16 and checking any survivors separately. Even if they all fail, a later try could still succeed.</p>
+    <p><b>Find a(16)</b> asks for the first odd number where all 16 fail. We have a guaranteed stopping point. An example that fails 17 times fits 72 powers of two. The gap from 2⁶⁴ to that example spans about 301 copies of the one interval above. We might find the record much earlier.</p>
+    <details open><summary>How early is “as early as a(15)”?</summary>
+      <p>Imagine measuring a distance in multiples of the average gap between numbers with the required failures. The first 15-failure number landed at 8.07% of one such gap from zero. The median for the first 15 records was about 56%. Choosing a scenario applies the same percentage to each new record’s own mean gap. The chart stops at an existing example if we reach it sooner.</p>
+      <p>These are scenarios. The average comes from frequencies over very long stretches. It cannot predict the first hit starting at 1. None of the chart’s time estimates gives a mathematical bound on a record.</p>
+    </details>
+    <details><summary>How was the search timed?</summary>
+      <p>The earlier run summed to 11.43 worker-hours across 80 jobs. The plot divides that work by the chosen worker count so comparisons use the same scale. The elapsed time on the original hardware depends on how the jobs were scheduled.</p>
+      <p id="rateMethod"></p>
+      <p>Each copy adds 2⁶³ odd inputs. This assumes a constant rate per copy and perfect sharing among workers. It omits verification and startup costs. Larger numbers may need slower arithmetic, and better filters may save work. Far extrapolations only illustrate the scale. The same scan could inform multiple records, so the columns cannot be added.</p>
+    </details>
+    <p><a href="https://github.com/queelius/lefttosolve-ledger/tree/5b0e5993a7b59708c8e89e779e55c2e3f8564c04/evidence/erdos11-a377587/lower" target="_blank" rel="noreferrer">Published benchmark</a> · <a href="https://scottleibrand.github.io/squarefree-remainders/" target="_blank" rel="noreferrer">Search records and formulas</a></p>
+  </div>
+</section>
 <section id="chart" class="chart">
   <div class="bar">
     <div class="buttons" aria-label="View"><button id="limits" aria-pressed="false">Limits</button><button id="solid" aria-pressed="true">Solid</button><button id="volume" aria-pressed="false">Floor</button><button id="flat" aria-pressed="false">2D</button></div>
@@ -235,7 +299,7 @@ a{color:var(--teal);text-underline-offset:3px}
     </div>
   </div>
 </section>
-<section class="notes">
+<section class="notes" id="shapeNotes">
   <h2>What the shape tells us</h2>
   <p>For 29, the first two subtractions leave 27 and 25. Both have a square divisor. Two powers still fit, 8 and 16. So the point for two failures has two spare tries. Subtracting 8 works.</p>
   <p>For each failure, use the smallest prime whose square divides that remainder. If the same prime explains several failures, count it once. The solid shows the counts our tests leave open. Blank spaces in the strip are impossible counts. Turn on <b>Cut at selection</b> and move the failure slider to see inside.</p>
@@ -849,7 +913,7 @@ for(const [key,m,q] of [['case8',8,45],['case9',9,45],['case17',-1,17],['caseAll
 }
 
 function draw(){
- if(!cache)return
+ if(!cache||cn.clientWidth===0)return
  W=cn.clientWidth;H=cn.clientHeight
  const pixel=Math.min(2,devicePixelRatio||1)
  if(cn.width!==Math.round(W*pixel)||cn.height!==Math.round(H*pixel)){
@@ -1041,6 +1105,116 @@ new ResizeObserver(drawSoon).observe(cn)
 updateAxes()
 prepare()
 if(location.hash==='#limits'||location.hash==='#compare'){straight=location.hash==='#compare';toggleEdge(true)}
+})()
+
+;
+/* Runtime */
+(() => {
+ const el=id=>document.getElementById(id)
+ const WORK=75.288, saved15=11.43057, start=2**64
+ const means=[1.86394988e21,1.49232847e23,1.35813383e25,7.81890342e25]
+ const fmt=(x,d=2)=>x.toLocaleString('en-US',{maximumSignificantDigits:d})
+ const ns='http://www.w3.org/2000/svg'
+ function time(t){
+   if(t<1)return fmt(t*60)+' min'
+   if(t<48)return fmt(t)+' h'
+   if(t<24*365)return fmt(t/24)+' d'
+   let y=t/(24*365.25)
+   if(y>999.9)return fmt(y/1000)+'k yr'
+   return fmt(y)+' yr'
+ }
+ const host=el('timePlot')
+ function render(){
+   if(el('timing').hidden||host.clientWidth<40)return
+   const n=+el('workers').value, rate=WORK/n, extra=el('further').checked
+   const goal=el('depth').value
+   const frac=({'15':.0807002973,median:.561862354,one:1,upper:Infinity,custom:+el('timedist').value/100})[goal]
+   el('customDepth').hidden=goal!=='custom'
+   el('timedistOut').textContent=el('timedist').value+'%'
+   const agents=n===1?'1 worker':n+' workers'
+   const points=[{name:'a(15)',t:saved15/n,done:true},{name:'Clear 64',t:rate}]
+   for(let i=0;i<(extra?4:2);i++){
+     const cap=Number(RECORDS.examples[16+i])
+     const target=means[i]*frac
+     const scale=(Math.min(cap,target)-start)/start
+     points.push({name:'a('+(16+i)+')',t:scale*rate,scale,top:((cap-start)/start)*rate,clipped:target>=cap})
+   }
+   const a=points[2],b=points[3]
+   const w=host.clientWidth,compact=w<570
+   const h=compact?344:370, x0=compact?55:83,x1=w-(compact?10:24),y0=54,y1=h-42
+   const max=Math.max(...points.map(d=>d.top||d.t)),min=Math.min(...points.map(d=>d.t))
+   const lr=Math.log10(min)-.24,ur=Math.log10(max)+.23
+   const height=t=>y1-(Math.log10(t)-lr)/(ur-lr)*(y1-y0)
+   const svg=document.createElementNS(ns,'svg')
+   svg.setAttribute('width',w);svg.setAttribute('height',h)
+   function add(tag,attrs={},label=''){
+     const s=document.createElementNS(ns,tag)
+     for(const [k,v] of Object.entries(attrs))s.setAttribute(k,v)
+     if(label)s.textContent=label
+     svg.appendChild(s)
+     return s
+   }
+   const label=(x,y,s,color='#456175',size=compact?11.5:13,align='middle',weight='450')=>add('text',
+      {x,y,fill:color,'font-size':size,'font-weight':weight,'text-anchor':align},s)
+   const line=(x,y,a,b,c='#d7e1e5',u=1,dash='')=>add('line',{x1:x,y1:y,x2:a,y2:b,stroke:c,'stroke-width':u,'stroke-dasharray':dash})
+   label(12,20,'Elapsed time · log scale','#456175',compact?12:14,'start')
+   label(w-12,20,agents,'#006b65',compact?12:14,'end','650')
+   let last=y1+50
+   for(const t of [.01666666667,.05,.166666667,.5,1,3,6,12,24,72,168,24*30,24*90,24*365.25,24*365.25*3,24*365.25*10,24*365.25*30,24*365.25*100,24*365.25*300,24*365.25*1000,24*365.25*3000,24*365.25*1e4,24*365.25*3e4,24*365.25*1e5,24*365.25*3e5]){
+     const y=height(t)
+     if(y>y1||y<y0||last-y<27)continue
+     line(x0,y,x1,y)
+     label(x0-7,y+4,time(t),'#456175',compact?11:12,'end')
+     last=y
+   }
+   const dx=(x1-x0)/points.length
+   const describe=[]
+   points.forEach((p,i)=>{
+     const x=x0+(i+.5)*dx,y=height(p.t),c=p.done?'#006b65':'#234980'
+     const narrow=dx<55
+     line(x,y+7,x,y1,'#b4c7cd',1.1,'3 4')
+     if(p.top){
+       const yT=height(p.top)
+       if(y-yT>37)line(x,yT,x,y-28,'#cf7655',2,'4 3')
+       line(x-8,yT-1,x+8,yT-1,'#ac411d',2.5)
+       if(y-yT>=38)label(x,yT-8,time(p.top),'#9b3716',narrow?10.8:12)
+     }
+     if(p.done)add('circle',{cx:x,cy:y,r:5.4,fill:c})
+     else add('path',{d:'M'+x+' '+(y-6)+'l6 6-6 6-6-6z',fill:c})
+     const together=p.top&&y-height(p.top)<38&&y-height(p.top)>5&&y<y1-23
+     label(x,together?y+19:y-12,time(p.t),c,narrow?10.8:compact?12:15,'middle','660')
+     if(narrow&&i===1){
+       label(x,y1+13,'Clear','#102d40',11)
+       label(x,y1+30,'64','#102d40',11)
+     }else label(x,y1+21,p.name,'#102d40',narrow?11:compact?12:15)
+     describe.push(p.name+' '+time(p.t)+(p.top?' and '+time(p.top)+' through the known example':''))
+   })
+   host.replaceChildren(svg)
+   host.setAttribute('aria-label',agents+'. '+describe.join('. '))
+   el('runResult').textContent='One doubling takes about '+time(rate)+'. The selected a(16) search takes about '+time(a.t)+'.'
+   el('runStory').textContent=(a.clipped?'This scenario reaches our known example for both a(16) and a(17).':
+     'The selected distance beyond 2⁶⁴ is '+fmt(a.scale,3)+' times the width of the first doubling.'+
+     (b.clipped?' For a(17), we reach the known example first.':''))+
+     ' The upper marks show the cost of searching all the way to each example at the same rate.'+
+     (extra?' The 18 and 19 projections extend far beyond the measurements.':'')
+ }
+ const head=el('boundsTab').closest('header'),intro=head.querySelector('p'),old=intro.textContent
+ function setTime(on){
+   el('timing').hidden=!on
+   el('chart').hidden=on
+   el('shapeNotes').hidden=on
+   el('timeTab').setAttribute('aria-pressed',String(on))
+   el('boundsTab').setAttribute('aria-pressed',String(!on))
+   intro.textContent=on?'How much work separates the last record from the next one? We can estimate the cost of searching an interval. The first hit could arrive anywhere inside it.':old
+   if(on)render()
+ }
+ el('rateMethod').textContent='Using samples of all six parts of Towell’s published search on this machine, we estimate about '+fmt(WORK)+' worker-hours for a span of 2⁶⁴ numbers. The test spans were below 2⁶⁴. The estimates for larger inputs assume the same rate with wider arithmetic. This baseline gives no credit for speedups still being tested.'
+ el('boundsTab').onclick=()=>{if(location.hash==='#time')location.hash='bounds';setTime(false)}
+ el('timeTab').onclick=()=>{if(location.hash!=='#time')location.hash='time';setTime(true)}
+ for(const id of ['depth','workers','timedist','further'])el(id).oninput=render
+ new ResizeObserver(render).observe(host)
+ addEventListener('hashchange',()=>setTime(location.hash==='#time'))
+ setTime(location.hash==='#time')
 })()
 </script>
 </body></html>
